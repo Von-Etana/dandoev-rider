@@ -46,3 +46,8 @@ next-env.d.ts
 
 # Browser downloads (e.g. env files saved from a dashboard)
 *.download
+
+# Local scratch scripts & test artifacts
+/scratch/
+/test-results/
+ebike-mobile/expo-local.log

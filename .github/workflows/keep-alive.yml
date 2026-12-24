@@ -35,6 +35,7 @@ jobs:
         env:
           BASE: https://dandoevapp.onrender.com
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          FLEET_SWEEP_SECRET: ${{ secrets.FLEET_SWEEP_SECRET }}
         run: |
           for i in 1 2 3 4; do
             code=$(curl -s -o /dev/null --max-time 120 -w '%{http_code} in %{time_total}s' "$BASE/api/health" || echo "failed")
@@ -42,6 +43,10 @@ jobs:
             if [ -n "$CRON_SECRET" ]; then
               out=$(curl -s --max-time 280 -X POST -H "Authorization: Bearer $CRON_SECRET" "$BASE/api/cron/daily-ops" || echo "failed")
               echo "$(date -u +%H:%M:%S) daily-ops ${out:0:300}"
+            fi
+            if [ -n "$FLEET_SWEEP_SECRET" ]; then
+              fleet=$(curl -s --max-time 120 -X POST -H "Authorization: Bearer $FLEET_SWEEP_SECRET" "$BASE/api/internal/fleet/sweep" || echo "failed")
+              echo "$(date -u +%H:%M:%S) fleet-sweep ${fleet:0:300}"
             fi
             [ "$i" -lt 4 ] && sleep 240
           done

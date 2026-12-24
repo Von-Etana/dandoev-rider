@@ -24,6 +24,7 @@ import LoanPlanPanel from '@/components/admin/LoanPlanPanel';
 import GuarantorReview from '@/components/admin/GuarantorReview';
 import ApplicationDetails from '@/components/admin/ApplicationDetails';
 import ApproveLoanModal from '@/components/admin/ApproveLoanModal';
+import { AdminRevenueChart, AdminLoansStatusChart, AdminTopBikesChart } from '@/components/admin/AdminAnalyticsCharts';
 import dynamic from 'next/dynamic';
 import { PAYMENT_STATE_COLORS, type FleetPoint } from '@/components/admin/FleetMap';
 
@@ -660,6 +661,32 @@ export default function AdminDashboard() {
                             )}
                         </button>
                     ))}
+                    <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                        <div style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--gray-500)', padding: '0 1rem 0.4rem' }}>
+                            FLEET &amp; SWAP OPS
+                        </div>
+                        {[
+                            { href: '/fleet/stations', label: 'Swap Stations' },
+                            { href: '/fleet/batteries', label: 'Battery Inventory' },
+                            { href: '/fleet/riders', label: 'Fleet Riders' },
+                            { href: '/fleet/maintenance', label: 'Maintenance' },
+                            { href: '/fleet/live', label: 'Live Fleet Map' },
+                            { href: '/fleet/reports', label: 'Fleet Analytics' },
+                        ].map((link) => (
+                            <Link
+                                key={link.href}
+                                href={link.href}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '0.75rem',
+                                    padding: '0.6rem 1rem', borderRadius: 'var(--radius-lg)',
+                                    color: 'var(--gray-400)', fontSize: 'var(--text-sm)',
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                <Zap size={16} /> {link.label}
+                            </Link>
+                        ))}
+                    </div>
                 </nav>
                 <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                     <div className="flex items-center gap-3">
@@ -747,52 +774,16 @@ export default function AdminDashboard() {
                         </div>
 
                         <div className="grid-cols-2-1" style={{ marginBottom: '2rem' }}>
-                            {/* Revenue Chart (simplified bar chart) */}
+                            {/* Monthly Revenue Chart (Recharts) */}
                             <div className="card card-elevated" style={{ padding: 'var(--space-6)', borderRadius: 'var(--radius-2xl)' }}>
-                                <h3 style={{ fontWeight: 700, marginBottom: '1.5rem' }}>Monthly Revenue</h3>
-                                <div className="flex items-end gap-3" style={{ height: '200px' }}>
-                                    {stats.monthlyRevenue.length === 0 && <div style={{ color: 'var(--gray-500)', margin: 'auto' }}>No payments yet.</div>}
-                                    {stats.monthlyRevenue.map(m => {
-                                        const maxRev = Math.max(1, ...stats.monthlyRevenue.map(x => x.revenue));
-                                        const height = (m.revenue / maxRev) * 100;
-                                        return (
-                                            <div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.375rem' }}>
-                                                <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--gray-600)' }}>
-                                                    {m.revenue >= 1_000_000 ? `₦${(m.revenue / 1_000_000).toFixed(1)}M` : m.revenue >= 1000 ? `₦${Math.round(m.revenue / 1000)}K` : `₦${m.revenue}`}
-                                                </div>
-                                                <div style={{
-                                                    width: '100%', height: `${height}%`, minHeight: '20px',
-                                                    background: 'var(--primary-gradient)', borderRadius: 'var(--radius-md) var(--radius-md) 0 0',
-                                                    transition: 'height 0.5s ease',
-                                                }} />
-                                                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--gray-500)' }}>{m.month}</div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
+                                <h3 style={{ fontWeight: 700, marginBottom: '1rem' }}>Monthly Revenue</h3>
+                                <AdminRevenueChart data={stats.monthlyRevenue} />
                             </div>
 
-                            {/* Loans by Status */}
+                            {/* Loans by Status Donut Chart */}
                             <div className="card card-elevated" style={{ padding: 'var(--space-6)', borderRadius: 'var(--radius-2xl)' }}>
-                                <h3 style={{ fontWeight: 700, marginBottom: '1.5rem' }}>Loans by Status</h3>
-                                <div className="flex flex-col gap-3">
-                                    {stats.loansByStatus.map((l: any) => {
-                                        const total = stats.loansByStatus.reduce((a: number, b: any) => a + b.count, 0);
-                                        const pct = (l.count / total) * 100;
-                                        const color = l.status === 'Active' ? 'var(--success)' : l.status === 'Pending' ? 'var(--warning)' : l.status === 'Completed' ? 'var(--info)' : l.status === 'Defaulted' ? 'var(--danger)' : 'var(--gray-400)';
-                                        return (
-                                            <div key={l.status}>
-                                                <div className="flex justify-between" style={{ fontSize: 'var(--text-sm)', marginBottom: '0.25rem' }}>
-                                                    <span>{l.status}</span>
-                                                    <span style={{ fontWeight: 600 }}>{l.count}</span>
-                                                </div>
-                                                <div style={{ height: '6px', background: 'var(--gray-200)', borderRadius: 'var(--radius-full)' }}>
-                                                    <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 'var(--radius-full)', transition: 'width 0.5s' }} />
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
+                                <h3 style={{ fontWeight: 700, marginBottom: '1rem' }}>Loans by Status</h3>
+                                <AdminLoansStatusChart data={stats.loansByStatus} />
                             </div>
                         </div>
 
@@ -1212,31 +1203,8 @@ export default function AdminDashboard() {
                         <div className="grid grid-2" style={{ gap: 'var(--space-6)', marginBottom: '2rem' }}>
                             {/* Top selling bikes */}
                             <div className="card card-elevated" style={{ padding: 'var(--space-6)', borderRadius: 'var(--radius-2xl)' }}>
-                                <h3 style={{ fontWeight: 700, marginBottom: '1.5rem' }}>Top Selling Bikes</h3>
-                                <div className="flex flex-col gap-3">
-                                    {stats.topBikes.length === 0 && <div style={{ color: 'var(--gray-500)' }}>No bikes sold yet.</div>}
-                                    {stats.topBikes.map((bike, i) => {
-                                        const maxSales = Math.max(1, ...stats.topBikes.map(b => b.sales));
-                                        return (
-                                            <div key={bike.name}>
-                                                <div className="flex justify-between" style={{ fontSize: 'var(--text-sm)', marginBottom: '0.375rem' }}>
-                                                    <span className="flex items-center gap-2">
-                                                        <span style={{ fontWeight: 700, color: 'var(--primary)', width: '1.25rem' }}>{i + 1}.</span>
-                                                        {bike.name}
-                                                    </span>
-                                                    <span style={{ fontWeight: 600 }}>{bike.sales} sold</span>
-                                                </div>
-                                                <div style={{ height: '8px', background: 'var(--gray-200)', borderRadius: 'var(--radius-full)' }}>
-                                                    <div style={{
-                                                        height: '100%', width: `${(bike.sales / maxSales) * 100}%`,
-                                                        background: i === 0 ? 'var(--primary-gradient)' : i === 1 ? 'var(--accent)' : 'var(--gray-400)',
-                                                        borderRadius: 'var(--radius-full)',
-                                                    }} />
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
+                                <h3 style={{ fontWeight: 700, marginBottom: '1rem' }}>Top Selling Bikes</h3>
+                                <AdminTopBikesChart data={stats.topBikes} />
                             </div>
 
                             {/* Key Metrics */}

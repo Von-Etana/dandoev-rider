@@ -59,7 +59,11 @@ export async function checkRateLimit(
     // Set TTL
     pipeline.expire(key, config.windowSeconds);
 
-    const results = await pipeline.exec();
+    const execPromise = pipeline.exec();
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Redis rate limit timeout')), 1500),
+    );
+    const results = await Promise.race([execPromise, timeoutPromise]);
     const currentCount = (results?.[1]?.[1] as number) || 0;
 
     const allowed = currentCount < config.maxRequests;

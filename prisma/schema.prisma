@@ -10,6 +10,173 @@ datasource db {
   provider = "postgresql"
 }
 
+model VehicleAsset {
+  id           String @id @default(uuid())
+  bikeId       String
+  imei         String? @unique
+  serialNumber String @unique
+  chassisNumber String? @unique @map("chassis_number")
+  operatingArea String?
+  bleMac       String? @unique
+  firmwareVersion String?
+  status       String @default("inventory")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  unlockBlockedAt DateTime?
+  unlockBlockReason String?
+  rfidVerified Boolean @default(false)
+  accessCapabilities Json?
+  panelButtonState String @default("unknown")
+  panelButtonConfirmedAt DateTime?
+  bike         Bike @relation(fields:[bikeId],references:[id])
+  positions    VehiclePosition[]
+  telemetry    VehicleTelemetry[]
+  commands     VehicleCommand[]
+  assignments  VehicleAssignment[]
+  @@index([bikeId,status])
+  @@index([operatingArea])
+  @@map("vehicle_assets")
+}
+
+model VehiclePosition {
+  id         String @id @default(uuid())
+  assetId    String
+  latitude   Decimal @db.Decimal(10,7)
+  longitude  Decimal @db.Decimal(10,7)
+  estimated  Boolean @default(false)
+  satellites Int?
+  hdop       Decimal? @db.Decimal(6,2)
+  observedAt DateTime
+  receivedAt DateTime @default(now())
+  source     String @default("omni-device")
+  asset      VehicleAsset @relation(fields:[assetId],references:[id])
+  @@unique([assetId,observedAt])
+  @@index([assetId,observedAt(sort: Desc)])
+  @@map("vehicle_positions")
+}
+
+model VehicleTelemetry {
+  id             String @id @default(uuid())
+  assetId        String
+  lockState      String @default("unknown")
+  batteryPercent Int?
+  iotVoltage     Float?
+  signal         Int?
+  charging       Boolean?
+  speedKmh       Float?
+  distanceKm     Float?
+  source         String?
+  observedAt     DateTime
+  receivedAt     DateTime @default(now())
+  asset          VehicleAsset @relation(fields:[assetId],references:[id])
+  @@unique([assetId,observedAt])
+  @@index([assetId,observedAt(sort: Desc)])
+  @@map("vehicle_telemetry")
+}
+
+model VehicleCommand {
+  id            String @id @default(uuid())
+  assetId       String
+  riderId       String
+  operation     String
+  status        String @default("requested")
+  sequence      Int
+  actor         Int @default(1)
+  gatewayId     String?
+  reason        String?
+  resultMessage String?
+  requestedAt   DateTime @default(now())
+  expiresAt     DateTime
+  updatedAt     DateTime @updatedAt
+  asset         VehicleAsset @relation(fields:[assetId],references:[id])
+  @@index([assetId,status,requestedAt])
+  @@index([riderId,requestedAt(sort: Desc)])
+  @@map("vehicle_commands")
+}
+
+model VehicleAssignment {
+  id        String @id @default(uuid())
+  assetId   String
+  riderId   String
+  loanId    String?
+  orderId   String?
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+  asset     VehicleAsset @relation(fields:[assetId],references:[id])
+  @@index([assetId,endedAt])
+  @@index([riderId,endedAt])
+  @@map("vehicle_assignments")
+}
+
+model FleetEvent {
+  id        String @id @default(uuid())
+  assetId   String?
+  cabinetId String?
+  kind      String
+  source    String
+  sourceId  String @unique
+  details   Json?
+  occurredAt DateTime
+  createdAt DateTime @default(now())
+  @@index([assetId,occurredAt(sort: Desc)])
+  @@index([cabinetId,occurredAt(sort: Desc)])
+  @@map("fleet_events")
+}
+
+model FleetAlert {
+  id          String @id @default(uuid())
+  dedupeKey   String @unique
+  assetId     String?
+  cabinetId   String?
+  kind        String
+  severity    String
+  title       String
+  status      String @default("open")
+  ownerId     String?
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  acknowledgedAt DateTime?
+  resolvedAt  DateTime?
+  @@index([status,lastSeenAt(sort: Desc)])
+  @@map("fleet_alerts")
+}
+
+model FleetTask {
+  id          String @id @default(uuid())
+  kind        String
+  title       String
+  description String @default("")
+  status      String @default("open")
+  priority    String @default("normal")
+  assetId     String?
+  cabinetId   String?
+  alertId     String? @unique
+  assigneeId  String?
+  createdBy   String
+  completedBy String?
+  dueAt       DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  completedAt DateTime?
+  @@index([status,dueAt])
+  @@index([assetId,createdAt(sort: Desc)])
+  @@map("fleet_tasks")
+}
+
+model FleetTrip {
+  id        String @id @default(uuid())
+  externalId String @unique
+  assetId   String
+  riderId   String?
+  startedAt DateTime
+  endedAt   DateTime?
+  distanceKm Float?
+  source    String
+  createdAt DateTime @default(now())
+  @@index([assetId,startedAt(sort: Desc)])
+  @@map("fleet_trips")
+}
+
 // ---- Enums ----
 
 enum UserRole {
@@ -286,6 +453,7 @@ model Bike {
   orders Order[]
   units  BikeUnit[]
   loans  Loan[]
+  vehicleAssets VehicleAsset[]
 
   @@map("bikes")
 }

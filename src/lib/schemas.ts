@@ -114,6 +114,7 @@ export const createLoanSchema = z.object({
 
 export const initializePaymentSchema = z.object({
   amount: z.number().positive('Amount must be positive'),
+    walletTopup: z.boolean().optional(),
   orderId: z.string().uuid().optional(),
   orderIds: z.array(z.string().uuid()).min(1).max(20).optional(),
   loanId: z.string().uuid().optional(),

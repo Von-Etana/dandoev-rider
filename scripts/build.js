@@ -16,4 +16,4 @@ function run(cmd, args) {
 }
 
 run('npx', ['prisma', 'generate']);
-run('npx', ['next', 'build']);
+run('npx', ['next', 'build', '--webpack']);

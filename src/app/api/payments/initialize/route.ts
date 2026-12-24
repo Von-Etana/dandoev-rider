@@ -17,11 +17,12 @@ export const POST = withAuth(
       initializePaymentSchema,
       async (req: NextRequest, ctx: ApiContext & { validatedBody: InitializePaymentInput }) => {
         const log = logger.child({ requestId: ctx.requestId, route: 'payments/initialize' });
-        const { orderId, orderIds, loanId, repaymentId, callbackUrl, metadata, channels } = ctx.validatedBody;
+        const { orderId, orderIds, loanId, repaymentId, callbackUrl, metadata, channels, walletTopup } = ctx.validatedBody;
         let amount = ctx.validatedBody.amount;
 
         try {
           const targetOrderIds = orderIds?.length ? [...new Set(orderIds)] : orderId ? [orderId] : [];
+          if(walletTopup&&(targetOrderIds.length||loanId||repaymentId))return NextResponse.json({error:'Wallet funding must be a standalone payment.'},{status:400});
           // Order(s) are paid at their own combined total (bikes + delivery), never a figure sent by the device.
           if (targetOrderIds.length > 0) {
             const orders = await prisma.order.findMany({
@@ -51,6 +52,7 @@ export const POST = withAuth(
               idempotencyKey: req.headers.get('idempotency-key') || null,
               metadata: {
                 ...(metadata as object || {}),
+                ...(walletTopup?{purpose:'wallet_topup'}:{}),
                 ...(targetOrderIds.length > 0 ? { orderIds: targetOrderIds } : {}),
               },
             },

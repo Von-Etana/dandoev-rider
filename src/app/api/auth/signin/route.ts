@@ -31,7 +31,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { email, password } = validation.data!;
+    const { email: rawEmail, password } = validation.data!;
+    const email = rawEmail.trim().toLowerCase();
 
     // ---- Rate Limiting ----
     const ip = getClientIp(req);
@@ -60,15 +61,22 @@ export async function POST(req: NextRequest) {
       lastName: authData.user.user_metadata?.lastName,
     });
 
-    // Update last login in local DB
+    // Update last login in local DB & fetch persisted role as fallback
+    const profile = await prisma.user.findUnique({
+      where: { id: authData.user.id },
+      select: { role: true, firstName: true, lastName: true },
+    });
     await prisma.user.updateMany({
       where: { id: authData.user.id },
       data: { lastLoginAt: new Date() },
     });
 
+    const resolvedRole = (authData.user.app_metadata?.role as string) || profile?.role || 'customer';
+    const isHttps = req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https';
+
     await recordSignIn(req, authData.user.id, 'web');
 
-    log.info({ userId: authData.user.id }, 'User signed in via Supabase');
+    log.info({ userId: authData.user.id, role: resolvedRole }, 'User signed in via Supabase');
 
     const response = NextResponse.json({
       success: true,
@@ -76,9 +84,9 @@ export async function POST(req: NextRequest) {
       user: {
         id: authData.user.id,
         email: authData.user.email,
-        firstName: authData.user.user_metadata?.firstName,
-        lastName: authData.user.user_metadata?.lastName,
-        role: authData.user.app_metadata?.role || 'customer',
+        firstName: authData.user.user_metadata?.firstName || profile?.firstName,
+        lastName: authData.user.user_metadata?.lastName || profile?.lastName,
+        role: resolvedRole,
       },
       accessToken: authData.session.access_token,
     });
@@ -88,7 +96,7 @@ export async function POST(req: NextRequest) {
       name: 'token',
       value: authData.session.access_token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'lax',
       path: '/',
       maxAge: authData.session.expires_in,
@@ -99,8 +107,8 @@ export async function POST(req: NextRequest) {
         name: 'refreshToken',
         value: authData.session.refresh_token,
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        secure: isHttps,
+        sameSite: 'lax',
         path: '/',
         maxAge: 7 * 24 * 60 * 60,
       });

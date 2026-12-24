@@ -7,6 +7,24 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
+  const origin = request.headers.get('origin') || '';
+  const isLocalOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  if (request.nextUrl.pathname.startsWith('/api/') && request.method === 'OPTIONS' && isLocalOrigin) {
+    return new NextResponse(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key, X-Request-Id',
+        'Access-Control-Allow-Credentials': 'true',
+      },
+    });
+  }
+
+  if (request.nextUrl.pathname === '/') {
+    const dest = process.env.NODE_ENV === 'development' && process.env.RIDE_PREVIEW === 'true' ? '/ride-admin' : '/admin';
+    return NextResponse.redirect(new URL(dest, request.url));
+  }
   const requestId = request.headers.get('x-request-id') || crypto.randomUUID();
 
   const response = NextResponse.next({
@@ -20,13 +38,14 @@ export function proxy(request: NextRequest) {
 
   // ---- Route Guarding ----
   const { pathname } = request.nextUrl;
-  const protectedRoutes = ['/bnpl', '/checkout', '/dashboard', '/admin', '/receipts'];
+  const protectedRoutes = ['/admin', '/ride-admin', '/fleet'];
   
   const isProtected = protectedRoutes.some(route => pathname.startsWith(route));
   const token = request.cookies.get('token')?.value;
   const refreshToken = request.cookies.get('refreshToken')?.value;
 
-  if (isProtected && !token && !refreshToken) {
+  const ridePreview = process.env.NODE_ENV === 'development' && process.env.RIDE_PREVIEW === 'true' && (pathname.startsWith('/ride-admin') || pathname.startsWith('/fleet'));
+  if (isProtected && !ridePreview && !token && !refreshToken) {
     // Redirect to signin with return URL
     const url = new URL('/auth/signin', request.url);
     url.searchParams.set('redirect', pathname);
@@ -34,6 +53,12 @@ export function proxy(request: NextRequest) {
   }
 
   // ---- Security Headers ----
+  if (request.nextUrl.pathname.startsWith('/api/') && isLocalOrigin) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE,OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key, X-Request-Id');
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+  }
   response.headers.set('X-Request-ID', requestId);
   response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   response.headers.set('X-Content-Type-Options', 'nosniff');

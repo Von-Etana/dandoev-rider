@@ -8,7 +8,7 @@ export default function MobileNav() {
     const pathname = usePathname();
 
     // Hide on Auth pages or Admin
-    if (pathname.startsWith('/auth') || pathname.startsWith('/admin')) return null;
+    if (pathname.startsWith('/auth') || pathname.startsWith('/admin') || pathname.startsWith('/ride-admin') || pathname.startsWith('/fleet')) return null;
 
     const navItems = [
         { href: '/', label: 'Home', icon: Home },
