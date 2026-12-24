@@ -10,7 +10,7 @@ import { ShieldCheck, Eye, EyeOff, ArrowRight, AlertCircle, Zap } from 'lucide-r
 function isSafeAdminRedirect(path: string | null): path is string {
   return (
     !!path &&
-    (path.startsWith('/admin') || path.startsWith('/ride-admin') || path.startsWith('/fleet')) &&
+    (path.startsWith('/ride-admin') || path.startsWith('/fleet')) &&
     !path.startsWith('//')
   );
 }
@@ -49,7 +49,7 @@ function SignInPageContent() {
           setLoading(false);
           return;
         }
-        const target = isSafeAdminRedirect(rawRedirect) ? rawRedirect : '/admin';
+        const target = isSafeAdminRedirect(rawRedirect) ? rawRedirect : '/ride-admin';
         // Full navigation ensures HttpOnly session cookies are sent immediately to proxy & server layouts.
         window.location.assign(target);
         return;

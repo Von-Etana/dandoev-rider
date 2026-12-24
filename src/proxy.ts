@@ -21,9 +21,8 @@ export function proxy(request: NextRequest) {
     });
   }
 
-  if (request.nextUrl.pathname === '/') {
-    const dest = process.env.NODE_ENV === 'development' && process.env.RIDE_PREVIEW === 'true' ? '/ride-admin' : '/admin';
-    return NextResponse.redirect(new URL(dest, request.url));
+  if (request.nextUrl.pathname === '/' || request.nextUrl.pathname.startsWith('/admin')) {
+    return NextResponse.redirect(new URL('/ride-admin', request.url));
   }
   const requestId = request.headers.get('x-request-id') || crypto.randomUUID();
 
@@ -38,7 +37,7 @@ export function proxy(request: NextRequest) {
 
   // ---- Route Guarding ----
   const { pathname } = request.nextUrl;
-  const protectedRoutes = ['/admin', '/ride-admin', '/fleet'];
+  const protectedRoutes = ['/ride-admin', '/fleet'];
   
   const isProtected = protectedRoutes.some(route => pathname.startsWith(route));
   const token = request.cookies.get('token')?.value;
